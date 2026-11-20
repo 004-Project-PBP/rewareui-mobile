@@ -1,0 +1,46 @@
+# Reware.ui Mobile
+
+Aplikasi mobile (Flutter) dari **Reware.ui**, marketplace pakaian preloved yang aksesnya terbatas pada mahasiswa Universitas Indonesia terverifikasi. Aplikasi ini memindahkan transaksi thrift antarmahasiswa dari grup percakapan ke dalam satu katalog terstruktur, dengan transaksi COD di titik temu kampus, ulasan dua arah, dan indikator dampak lingkungan.
+
+Tema: **Sustainable Living**, sub-tema **Slow Fashion & Conscious Shopping**.
+
+## Anggota Kelompok & Pembagian Modul
+
+| No | Modul | Nama | NPM |
+|---|---|---|---|
+| 1 | Landing Page, Autentikasi, Profil Mahasiswa | Zhillan Baniaksa | 2506637174 |
+| 2 | Katalog Brand & Referensi Harga | Abraham Imanuel | 2506554890 |
+| 3 | Lapak Thrift: Listing & Inventory Management | Maglio Razzy | 2506553616 |
+| 4 | Discovery, Filter & Wishlist | Kevin Nicholas Santoso | 2506637041 |
+| 5 | Transaksi COD, Ulasan & Dampak Lingkungan | Nanda Athaillah Nurano | 2506557425 |
+
+## Daftar Modul
+
+1. **Landing Page, Autentikasi, Profil Mahasiswa** registrasi, login/logout, dan manajemen profil mahasiswa (fakultas, angkatan, titik COD favorit, brand favorit).
+2. **Katalog Brand & Referensi Harga** direktori brand beserta harga ritel acuan, follow/unfollow brand, dan usulan brand baru.
+3. **Lapak Thrift** seller membuat, mengubah, menghapus listing, serta mengatur status listing (Tersedia/Dibooking/Terjual/Diarsipkan).
+4. **Discovery, Filter & Wishlist** penelusuran katalog dengan filter dan sorting, wishlist dengan catatan, pencarian tersimpan, dan riwayat pencarian.
+5. **Transaksi COD, Ulasan & Dampak Lingkungan** pengajuan beli hingga serah terima COD, ulasan dua arah, dan dashboard dampak lingkungan.
+
+## Peran Pengguna
+
+- **Buyer** menelusuri katalog, menyimpan wishlist, mengajukan pembelian, dan memberi ulasan.
+- **Seller** mengelola listing, menyetujui/menolak pengajuan beli, dan menerima ulasan. Satu akun dapat menjadi Buyer dan Seller sekaligus.
+- **Admin** memverifikasi akun dan brand baru serta memoderasi konten (dilakukan melalui situs web).
+- **Tamu** hanya dapat melihat katalog publik secara terbatas.
+
+## Alur Integrasi dengan Web Service
+
+Aplikasi mobile terhubung ke proyek Django Reware.ui (Proyek Tengah Semester) melalui endpoint Django REST Framework:
+
+1. Setiap modul menyediakan endpoint DRF (serializer dan view/viewset) di proyek Django.
+2. Aplikasi Flutter memanggil endpoint tersebut secara asinkron melalui HTTP.
+3. Respons JSON di-parse menjadi model Dart, lalu ditampilkan pada halaman modul terkait.
+4. Autentikasi dilakukan melalui endpoint login sehingga request berikutnya membawa sesi pengguna.
+
+- **Web service:** https://zhillan-baniaksa-rewareui.pws.cs.ui.ac.id/
+
+## Tautan
+
+- **Figma:** _menyusul_
+- **APK:** _menyusul_
