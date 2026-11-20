@@ -40,6 +40,19 @@ Aplikasi mobile terhubung ke proyek Django Reware.ui (Proyek Tengah Semester) me
 
 - **Web service:** https://zhillan-baniaksa-rewareui.pws.cs.ui.ac.id/
 
+## Daftar Endpoint Django REST Framework
+
+### Modul 1: Autentikasi & Profil
+
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| POST | `/api/auth/register/` | Registrasi akun (`full_name`, `email` @ui.ac.id, `role`, `password`) |
+| POST | `/api/auth/login/` | Login (`email`, `password`), mengembalikan data profil |
+| POST | `/api/auth/logout/` | Logout |
+| GET, PATCH | `/api/profile/` | Lihat dan ubah profil sendiri |
+| GET, POST | `/api/profile/brands/` | Lihat dan tambah brand favorit (`brand`) |
+| DELETE | `/api/profile/brands/<id>/` | Hapus brand favorit |
+
 ## Tautan
 
 - **Figma:** _menyusul_
