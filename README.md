@@ -53,6 +53,18 @@ Aplikasi mobile terhubung ke proyek Django Reware.ui (Proyek Tengah Semester) me
 | GET, POST | `/api/profile/brands/` | Lihat dan tambah brand favorit (`brand`) |
 | DELETE | `/api/profile/brands/<id>/` | Hapus brand favorit |
 
+### Modul 3: Lapak Thrift
+
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| GET | `/lapak/api/listings/` | Daftar listing (filter: `?brand=`, `?category=`, `?status=`) |
+| POST | `/lapak/api/listings/` | Buat listing baru (seller, perlu login) |
+| GET | `/lapak/api/listings/<id>/` | Detail listing |
+| PUT, PATCH | `/lapak/api/listings/<id>/` | Ubah listing (hanya pemilik) |
+| DELETE | `/lapak/api/listings/<id>/` | Hapus listing (hanya pemilik) |
+| GET | `/lapak/api/listings/mine/` | Listing milik seller yang login |
+| POST | `/lapak/api/listings/<id>/status/` | Ubah status (`available`/`booked`/`sold`/`archived`) |
+
 ## Tautan
 
 - **Figma:** _menyusul_
