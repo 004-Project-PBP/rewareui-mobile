@@ -10,6 +10,6 @@ void main() {
 
     await tester.tap(find.text('Transaksi'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(AppBar, 'Transaksi'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Transaksi COD'), findsOneWidget);
   });
 }
