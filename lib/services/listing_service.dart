@@ -6,7 +6,7 @@ import '../models/listing.dart';
 class ListingService {
   static Future<List<Listing>> fetchListings({String? status}) async {
     final uri = Uri.parse('$apiBase/lapak/api/listings/').replace(
-      queryParameters: {if (status != null) 'status': status},
+      queryParameters: {'status': ?status},
     );
     final res = await http.get(uri).timeout(const Duration(seconds: 15));
     if (res.statusCode != 200) {
