@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../models/listing.dart';
 import '../services/listing_service.dart';
 
@@ -220,6 +220,6 @@ class _Photo extends StatelessWidget {
     );
     if (url == null || url!.isEmpty) return placeholder;
     return Image.network(url!,
-        fit: BoxFit.cover, errorBuilder: (_, __, ___) => placeholder);
+        fit: BoxFit.cover, errorBuilder: (_, _, _) => placeholder);
   }
 }

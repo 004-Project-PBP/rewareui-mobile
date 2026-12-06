@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:rewareui_mobile/main.dart';
@@ -10,6 +10,6 @@ void main() {
 
     await tester.tap(find.text('Transaksi'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(AppBar, 'Transaksi'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Transaksi COD'), findsOneWidget);
   });
 }
