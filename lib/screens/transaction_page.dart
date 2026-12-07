@@ -334,19 +334,21 @@ class _TransactionPageState extends State<TransactionPage> {
                 ),
                 child: const Text('Detail'),
               ),
-              const SizedBox(width: 8),
-              ElevatedButton(
-                onPressed: onReview,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: darkCharcoal,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+              if (status == 'SELESAI') ...[
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  onPressed: onReview,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: darkCharcoal,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
+                  child: const Text('Beri Ulasan'),
                 ),
-                child: const Text('Beri Ulasan'),
-              ),
+              ],
             ],
           ),
         ],
@@ -788,6 +790,44 @@ class _TransactionPageState extends State<TransactionPage> {
           ],
         ),
         actions: [
+          // TODO: Restrict Terima/Selesaikan/Batalkan to buyer vs. seller once auth is ready.
+          if (tx.status == 'DIAJUKAN') ...[
+            TextButton(
+              onPressed: () async {
+                final ok = await TransaksiService.updateStatus(tx.id, 'DITERIMA');
+                if (!context.mounted) return;
+                Navigator.pop(context);
+                if (ok) setState(() {});
+              },
+              child: const Text('Terima', style: TextStyle(color: Colors.green)),
+            ),
+          ],
+          if (tx.status == 'DITERIMA') ...[
+            TextButton(
+              onPressed: () async {
+                final ok = await TransaksiService.updateStatus(tx.id, 'SELESAI');
+                if (!context.mounted) return;
+                Navigator.pop(context);
+                if (ok) setState(() {});
+              },
+              child: const Text('Selesaikan', style: TextStyle(color: Colors.blue)),
+            ),
+          ],
+          if (tx.status == 'DIAJUKAN' || tx.status == 'DITERIMA') ...[
+            TextButton(
+              onPressed: () async {
+                final ok = await TransaksiService.updateStatus(
+                  tx.id,
+                  'DIBATALKAN',
+                  alasanBatal: 'Dibatalkan oleh pengguna',
+                );
+                if (!context.mounted) return;
+                Navigator.pop(context);
+                if (ok) setState(() {});
+              },
+              child: const Text('Batalkan', style: TextStyle(color: Colors.redAccent)),
+            ),
+          ],
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: const Text('Tutup', style: TextStyle(color: darkCharcoal)),
@@ -954,7 +994,10 @@ class _TransactionPageState extends State<TransactionPage> {
         }
         // TODO: Filter into 'Diberikan' (r.reviewer == currentUserId) and
         // 'Diterima' (r.reviewee == currentUserId) once auth/user session is ready.
-        final reviews = snapshot.data ?? [];
+        final allReviews = snapshot.data ?? [];
+        final reviews = transaksiId != null && transaksiId.isNotEmpty
+            ? allReviews.where((r) => r.transaksi.toString() == transaksiId.toString()).toList()
+            : allReviews;
         if (reviews.isEmpty) {
           return const Center(
             child: Text(

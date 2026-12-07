@@ -49,22 +49,41 @@ class TransaksiService {
     return response.statusCode == 201;
   }
   static Future<List<Ulasan>> fetchUlasan({String? transaksiId}) async {
-  final uri = transaksiId != null && transaksiId.isNotEmpty
-      ? Uri.parse('$baseUrl/ulasan/?transaksi=$transaksiId')
-      : Uri.parse('$baseUrl/ulasan/');
+    final uri = transaksiId != null && transaksiId.isNotEmpty
+        ? Uri.parse('$baseUrl/ulasan/?transaksi=$transaksiId')
+        : Uri.parse('$baseUrl/ulasan/');
 
-  final response = await http.get(uri);
-  if (response.statusCode != 200) {
-    throw Exception('Failed to load ulasan (${response.statusCode})');
+    final response = await http.get(uri);
+    if (response.statusCode != 200) {
+      throw Exception('Failed to load ulasan (${response.statusCode})');
+    }
+
+    final decoded = jsonDecode(response.body);
+    final List<dynamic> rawList = decoded is List
+        ? decoded
+        : (decoded['results'] as List<dynamic>? ?? []);
+
+    return rawList
+        .map((item) => Ulasan.fromJson(item as Map<String, dynamic>))
+        .toList();
   }
 
-  final decoded = jsonDecode(response.body);
-  final List<dynamic> rawList = decoded is List
-      ? decoded
-      : (decoded['results'] as List<dynamic>? ?? []);
+  static Future<bool> updateStatus(
+    String transaksiId,
+    String newStatus, {
+    String? alasanBatal,
+  }) async {
+    final uri = Uri.parse('$baseUrl/transaksi/$transaksiId/');
+    final body = <String, dynamic>{'status': newStatus};
+    if (alasanBatal != null && alasanBatal.isNotEmpty) {
+      body['alasan_batal'] = alasanBatal;
+    }
 
-  return rawList
-      .map((item) => Ulasan.fromJson(item as Map<String, dynamic>))
-      .toList();
-}
+    final response = await http.patch(
+      uri,
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode(body),
+    );
+    return response.statusCode == 200;
+  }
 }
