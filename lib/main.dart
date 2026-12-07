@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'screens/home_page.dart';
 import 'screens/brand_page.dart';
 import 'screens/listing_page.dart';
-import 'screens/discovery_page.dart';
 import 'screens/transaction_page.dart';
 import 'screens/discovery/catalog_page.dart';
 import 'screens/discovery/wishlist_page.dart';
@@ -22,6 +21,7 @@ class RewareApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Reware.ui',
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(colorSchemeSeed: Colors.green, useMaterial3: true),
       home: const MainNavigation(),
       routes: DiscoveryRoutes.table,
@@ -41,7 +41,7 @@ class DiscoveryRoutes {
         wishlist: (_) => const WishlistPage(),
         savedSearches: (_) => const SavedSearchesPage(),
         history: (_) => const SearchHistoryPage(),
-        adminStats: (_) => const AdminStats(),
+        adminStats: (_) => const AdminStatsPage(),
       };
 }
 
@@ -55,79 +55,19 @@ class MainNavigation extends StatefulWidget {
 class _MainNavigationState extends State<MainNavigation> {
   int _index = 0;
 
+  // Index 3 is the catalog directly (no wrapper, no FAB menu).
   static const _pages = [
     HomePage(),
     BrandPage(),
     ListingPage(),
-    DiscoveryPage(),
+    CatalogPage(),
     TransactionPage(),
   ];
-
-  /// Dev launcher: list of all discovery pages. Placeholder, remove after adding actual buttons
-  void _openDiscoveryMenu() {
-    showModalBottomSheet(
-      context: context,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.storefront),
-              title: const Text('Katalog (Kategori → Brand → Item)'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                Navigator.pushNamed(context, DiscoveryRoutes.catalog);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.favorite_border),
-              title: const Text('Wishlist'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                Navigator.pushNamed(context, DiscoveryRoutes.wishlist);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.bookmark_border),
-              title: const Text('Pencarian tersimpan'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                Navigator.pushNamed(context, DiscoveryRoutes.savedSearches);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.history),
-              title: const Text('Riwayat pencarian'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                Navigator.pushNamed(context, DiscoveryRoutes.history);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.insights),
-              title: const Text('Statistik admin'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                Navigator.pushNamed(context, DiscoveryRoutes.adminStats);
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: _pages[_index],
-      floatingActionButton: _index == 3
-          ? FloatingActionButton(
-              onPressed: _openDiscoveryMenu,
-              tooltip: 'Halaman discovery',
-              child: const Icon(Icons.menu_open),
-            )
-          : null,
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
