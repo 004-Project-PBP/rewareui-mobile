@@ -495,7 +495,7 @@ class _TransactionPageState extends State<TransactionPage> {
                         if (!context.mounted) return;
                         Navigator.pop(context);
                         if (ok) {
-                          setState(() {}); // re-runs the FutureBuilder in _buildTitikCodTab()
+                          setState(() {}); // re-runs the FutureBuilder in _buildTitikCodTab()  <-- replace this line with _refreshData();
                         }
                       } catch (e) {
                         setDialogState(() => isSubmitting = false);
@@ -797,7 +797,7 @@ class _TransactionPageState extends State<TransactionPage> {
                 final ok = await TransaksiService.updateStatus(tx.id, 'DITERIMA');
                 if (!context.mounted) return;
                 Navigator.pop(context);
-                if (ok) setState(() {});
+                if (ok) _refreshData();
               },
               child: const Text('Terima', style: TextStyle(color: Colors.green)),
             ),
@@ -808,7 +808,7 @@ class _TransactionPageState extends State<TransactionPage> {
                 final ok = await TransaksiService.updateStatus(tx.id, 'SELESAI');
                 if (!context.mounted) return;
                 Navigator.pop(context);
-                if (ok) setState(() {});
+                if (ok) _refreshData();
               },
               child: const Text('Selesaikan', style: TextStyle(color: Colors.blue)),
             ),
@@ -823,7 +823,7 @@ class _TransactionPageState extends State<TransactionPage> {
                 );
                 if (!context.mounted) return;
                 Navigator.pop(context);
-                if (ok) setState(() {});
+                if (ok) _refreshData();
               },
               child: const Text('Batalkan', style: TextStyle(color: Colors.redAccent)),
             ),
