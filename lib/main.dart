@@ -1,29 +1,59 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'services/auth_service.dart';
+import 'theme.dart';
 import 'screens/home_page.dart';
 import 'screens/brand_page.dart';
 import 'screens/listing_page.dart';
 import 'screens/transaction_page.dart';
+import 'screens/onboarding/onboarding_page.dart';
+import 'widgets/floating_nav_bar.dart';
 import 'screens/discovery/catalog_page.dart';
 import 'screens/discovery/wishlist_page.dart';
 import 'screens/discovery/saved_searches_page.dart';
 import 'screens/discovery/search_history_page.dart';
 import 'screens/discovery/admin_stats.dart';
 
-void main() {
-  runApp(const RewareApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final seen = await onboardingSeen();
+  runApp(RewareApp(auth: AuthService()..restore(), showOnboarding: !seen));
 }
 
-class RewareApp extends StatelessWidget {
-  const RewareApp({super.key});
+class RewareApp extends StatefulWidget {
+  const RewareApp({super.key, required this.auth, this.showOnboarding = false});
+  final AuthService auth;
+  final bool showOnboarding;
+
+  @override
+  State<RewareApp> createState() => _RewareAppState();
+}
+
+class _RewareAppState extends State<RewareApp> {
+  late bool _onboarding = widget.showOnboarding;
+  int _startTab = 0;
+
+  void _finishOnboarding(OnboardingExit exit) {
+    markOnboardingSeen();
+    setState(() {
+      _onboarding = false;
+      _startTab = exit == OnboardingExit.signIn ? MainNavigation.profileTab : MainNavigation.shopTab;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Reware.ui',
+      theme: buildTheme(),
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorSchemeSeed: Colors.green, useMaterial3: true),
-      home: const MainNavigation(),
+      builder: phoneFrame,
+      home: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 350),
+        child: _onboarding
+            ? OnboardingPage(onDone: _finishOnboarding)
+            : MainNavigation(auth: widget.auth, initialIndex: _startTab),
+      ),
       routes: DiscoveryRoutes.table,
     );
   }
@@ -46,37 +76,42 @@ class DiscoveryRoutes {
 }
 
 class MainNavigation extends StatefulWidget {
-  const MainNavigation({super.key});
+  const MainNavigation({super.key, required this.auth, this.initialIndex = 0});
+  final AuthService auth;
+  final int initialIndex;
+
+  static const profileTab = 0;
+  static const shopTab = 2;
 
   @override
   State<MainNavigation> createState() => _MainNavigationState();
 }
 
 class _MainNavigationState extends State<MainNavigation> {
-  int _index = 0;
+  late int _index = widget.initialIndex;
 
   // Index 3 is the catalog directly (no wrapper, no FAB menu).
-  static const _pages = [
-    HomePage(),
-    BrandPage(),
-    ListingPage(),
-    CatalogPage(),
-    TransactionPage(),
+  late final _pages = [
+    HomePage(auth: widget.auth),
+    const BrandPage(),
+    const ListingPage(),
+    const CatalogPage(),
+    const TransactionPage(),
   ];
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: _pages[_index],
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.person), label: 'Profil'),
-          NavigationDestination(icon: Icon(Icons.sell), label: 'Brand'),
-          NavigationDestination(icon: Icon(Icons.store), label: 'Lapak'),
-          NavigationDestination(icon: Icon(Icons.search), label: 'Katalog'),
-          NavigationDestination(icon: Icon(Icons.receipt_long), label: 'Transaksi'),
+      bottomNavigationBar: FloatingNavBar(
+        index: _index,
+        onChanged: (i) => setState(() => _index = i),
+        items: const [
+          NavItem(Icons.person_outline_rounded, Icons.person_rounded, 'Profil'),
+          NavItem(Icons.sell_outlined, Icons.sell_rounded, 'Brand'),
+          NavItem(Icons.storefront_outlined, Icons.storefront_rounded, 'Lapak'),
+          NavItem(Icons.search_rounded, Icons.manage_search_rounded, 'Katalog'),
+          NavItem(Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Transaksi'),
         ],
       ),
     );
