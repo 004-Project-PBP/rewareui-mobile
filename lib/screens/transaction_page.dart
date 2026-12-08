@@ -5,6 +5,9 @@ import '../services/transaksi_service.dart';
 import '../models/ulasan.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import '../models/listing.dart';
+import '../services/listing_service.dart';
+
 class TransactionPage extends StatefulWidget {
   const TransactionPage({super.key});
 
@@ -21,6 +24,8 @@ class _TransactionPageState extends State<TransactionPage> {
 
   late Future<List<TransaksiCod>> _transaksiFuture;
   late Future<List<TitikCod>> _titikCodFuture;
+  late Future<List<Listing>> _listingsFuture;
+  late Future<({List<TransaksiCod> transaksi, Map<int, Listing> listingsById})>_riwayatFuture;
 
   @override
   void initState() {
@@ -31,6 +36,33 @@ class _TransactionPageState extends State<TransactionPage> {
   void _loadData() {
     _transaksiFuture = TransaksiService.fetchTransaksi();
     _titikCodFuture = TransaksiService.fetchTitikCod();
+    _listingsFuture =
+        ListingService.fetchListings().catchError((_) => <Listing>[]);
+    _riwayatFuture = _loadRiwayat();
+  }
+
+  Future<({List<TransaksiCod> transaksi, Map<int, Listing> listingsById})>
+      _loadRiwayat() async {
+    final results = await Future.wait<dynamic>([
+      _transaksiFuture,
+      _listingsFuture,
+    ]);
+    final transaksi = results[0] as List<TransaksiCod>;
+    final listings = results[1] as List<Listing>;
+    return (
+      transaksi: transaksi,
+      listingsById: {for (final l in listings) l.id: l},
+    );
+  }
+
+  String _formatRupiah(int n) {
+    final s = n.toString();
+    final buf = StringBuffer();
+    for (var i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) buf.write('.');
+      buf.write(s[i]);
+    }
+    return 'Rp$buf';
   }
 
   Future<void> _refreshData() async {
@@ -72,7 +104,7 @@ class _TransactionPageState extends State<TransactionPage> {
             ),
           ],
           bottom: const TabBar(
-            labelColor: darkCharcoal,
+            labelColor: Colors.white,
             unselectedLabelColor: Colors.grey,
             indicatorColor: darkCharcoal,
             tabs: [
@@ -94,8 +126,9 @@ class _TransactionPageState extends State<TransactionPage> {
   Widget _buildRiwayatTab() {
     return RefreshIndicator(
       onRefresh: _refreshData,
-      child: FutureBuilder<List<TransaksiCod>>(
-        future: _transaksiFuture,
+      child: FutureBuilder<
+          ({List<TransaksiCod> transaksi, Map<int, Listing> listingsById})>(
+        future: _riwayatFuture,
         builder: (context, snapshot) {
           return ListView(
             padding: const EdgeInsets.all(16),
@@ -133,7 +166,7 @@ class _TransactionPageState extends State<TransactionPage> {
                     ),
                   ),
                 )
-              else if (!snapshot.hasData || snapshot.data!.isEmpty)
+              else if (!snapshot.hasData || snapshot.data!.transaksi.isEmpty)
                 const Padding(
                   padding: EdgeInsets.only(top: 48),
                   child: Center(
@@ -144,21 +177,28 @@ class _TransactionPageState extends State<TransactionPage> {
                   ),
                 )
               else
-                ...snapshot.data!.map(
-                  (tx) => Padding(
+                ...snapshot.data!.transaksi.map((tx) {
+                  final listing = snapshot.data!.listingsById[tx.listing];
+                  return Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: _buildTransactionCard(
-                      title: 'Listing #${tx.listing}',
+                      title: listing?.title ?? 'Listing #${tx.listing}',
+                      price:
+                          listing != null ? _formatRupiah(listing.price) : null,
+                      sellerName: listing != null && listing.seller.isNotEmpty
+                          ? listing.seller
+                          : null,
+                      photoUrl: listing?.photo,
                       status: tx.status,
                       subtitle: tx.catatanBuyer.isNotEmpty
                           ? tx.catatanBuyer
                           : 'Tanpa catatan',
                       date: _formatDateTime(tx.jadwalTemu),
-                      onDetail: () => _showDetailDialog(tx),
+                      onDetail: () => _showDetailDialog(tx, listing: listing),
                       onReview: () => _showUlasanDialog(tx),
                     ),
-                  ),
-                ),
+                  );
+                }),
             ],
           );
         },
@@ -260,6 +300,9 @@ class _TransactionPageState extends State<TransactionPage> {
 
   Widget _buildTransactionCard({
     required String title,
+    String? price,
+    String? sellerName,
+    String? photoUrl,
     required String status,
     required String subtitle,
     required String date,
@@ -277,20 +320,59 @@ class _TransactionPageState extends State<TransactionPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: darkCharcoal,
+              if (photoUrl != null && photoUrl.isNotEmpty) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.network(
+                    photoUrl,
+                    width: 52,
+                    height: 52,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => Container(
+                      width: 52,
+                      height: 52,
+                      color: bgCream,
+                      child: const Icon(Icons.checkroom, color: Colors.grey),
+                    ),
                   ),
                 ),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: darkCharcoal,
+                      ),
+                    ),
+                    if (price != null || sellerName != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        [price, if (sellerName != null) 'Penjual: $sellerName']
+                            .whereType<String>()
+                            .join(' • '),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.black54,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: oliveBg,
                   borderRadius: BorderRadius.circular(999),
@@ -495,7 +577,7 @@ class _TransactionPageState extends State<TransactionPage> {
                         if (!context.mounted) return;
                         Navigator.pop(context);
                         if (ok) {
-                          setState(() {}); // re-runs the FutureBuilder in _buildTitikCodTab()  <-- replace this line with _refreshData();
+                          _refreshData();
                         }
                       } catch (e) {
                         setDialogState(() => isSubmitting = false);
@@ -527,6 +609,7 @@ class _TransactionPageState extends State<TransactionPage> {
   // Ajukan transaksi 
   void _showAjukanTransaksiDialog() async {
     final locations = await _titikCodFuture;
+    final allListings = await _listingsFuture;
     if (!mounted) return;
 
     if (locations.isEmpty) {
@@ -536,9 +619,15 @@ class _TransactionPageState extends State<TransactionPage> {
       return;
     }
 
+    final availableListings = allListings
+        .where((l) => !l.isSold && l.status != 'sold')
+        .toList();
+
     final formKey = GlobalKey<FormState>();
     final listingController = TextEditingController();
     final catatanController = TextEditingController();
+    int? selectedListingId =
+        availableListings.isNotEmpty ? availableListings.first.id : null;
     String selectedTitikId = locations.first.id;
     DateTime selectedDateTime = DateTime.now().add(const Duration(days: 1));
     bool isSubmitting = false;
@@ -548,7 +637,8 @@ class _TransactionPageState extends State<TransactionPage> {
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           backgroundColor: bgCream,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: const Text(
             'Ajukan Transaksi COD',
             style: TextStyle(fontWeight: FontWeight.bold, color: darkCharcoal),
@@ -559,19 +649,42 @@ class _TransactionPageState extends State<TransactionPage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  TextFormField(
-                    controller: listingController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'ID Listing',
-                      hintText: 'e.g. 1',
+                  if (availableListings.isNotEmpty)
+                    DropdownButtonFormField<int>(
+                      value: selectedListingId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Listing'),
+                      items: availableListings
+                          .map((l) => DropdownMenuItem(
+                                value: l.id,
+                                child: Text(
+                                  '${l.title} (${_formatRupiah(l.price)})',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ))
+                          .toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          setDialogState(() => selectedListingId = val);
+                        }
+                      },
+                    )
+                  else
+                    TextFormField(
+                      controller: listingController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'ID Listing',
+                        hintText: 'e.g. 1',
+                      ),
+                      validator: (v) => int.tryParse(v ?? '') == null
+                          ? 'Masukkan angka valid'
+                          : null,
                     ),
-                    validator: (v) =>
-                        int.tryParse(v ?? '') == null ? 'Masukkan angka valid' : null,
-                  ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     value: selectedTitikId,
+                    isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Titik COD'),
                     items: locations
                         .map((t) => DropdownMenuItem(
@@ -588,7 +701,8 @@ class _TransactionPageState extends State<TransactionPage> {
                   const SizedBox(height: 12),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Jadwal Temu', style: TextStyle(fontSize: 13)),
+                    title: const Text('Jadwal Temu',
+                        style: TextStyle(fontSize: 13)),
                     subtitle: Text(_formatDateTime(selectedDateTime)),
                     trailing: const Icon(Icons.calendar_today, size: 18),
                     onTap: () async {
@@ -640,9 +754,12 @@ class _TransactionPageState extends State<TransactionPage> {
                       if (!formKey.currentState!.validate()) return;
                       setDialogState(() => isSubmitting = true);
 
+                      final listingId = selectedListingId ??
+                          int.parse(listingController.text.trim());
+
                       final newTx = TransaksiCod(
                         id: '',
-                        listing: int.parse(listingController.text.trim()),
+                        listing: listingId,
                         buyer: 1, // TODO: replace with logged-in user ID
                         seller: 2, // TODO: replace with listing's seller ID
                         titikCod: selectedTitikId,
@@ -655,17 +772,20 @@ class _TransactionPageState extends State<TransactionPage> {
                       );
 
                       try {
-                        final ok = await TransaksiService.createTransaksi(newTx);
+                        final ok =
+                            await TransaksiService.createTransaksi(newTx);
                         if (!context.mounted) return;
                         Navigator.pop(context);
                         if (ok) {
                           _refreshData();
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Transaksi COD diajukan')),
+                            const SnackBar(
+                                content: Text('Transaksi COD diajukan')),
                           );
                         } else {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Gagal mengajukan transaksi')),
+                            const SnackBar(
+                                content: Text('Gagal mengajukan transaksi')),
                           );
                         }
                       } catch (e) {
@@ -693,6 +813,7 @@ class _TransactionPageState extends State<TransactionPage> {
       ),
     );
   }
+  
   //COD MAP
   Widget _buildCodMap(List<TitikCod> locations) {
     // Default center: Universitas Indonesia
@@ -749,45 +870,53 @@ class _TransactionPageState extends State<TransactionPage> {
     );
   }  
   
-  void _showDetailDialog(TransaksiCod tx) {
+  void _showDetailDialog(TransaksiCod tx, {Listing? listing}) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: bgCream,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
-          'Detail Transaksi #${tx.listing}',
-          style: const TextStyle(fontWeight: FontWeight.bold, color: darkCharcoal),
+          listing?.title ?? 'Detail Transaksi #${tx.listing}',
+          style: const TextStyle(
+              fontWeight: FontWeight.bold, color: darkCharcoal),
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _detailRow('Status', tx.status),
-            _detailRow('Jadwal Temu', _formatDateTime(tx.jadwalTemu)),
-            _detailRow(
-              'Catatan Buyer',
-              tx.catatanBuyer.isNotEmpty ? tx.catatanBuyer : '-',
-            ),
-            if (tx.alasanBatal.isNotEmpty)
-              _detailRow('Alasan Batal', tx.alasanBatal),
-            _detailRow('Dibuat', _formatDateTime(tx.createdAt)),
-            const Divider(height: 20),
-            const Text(
-              'Ulasan',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-                color: darkCharcoal,
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (listing != null) ...[
+                _detailRow('Harga', _formatRupiah(listing.price)),
+                if (listing.seller.isNotEmpty)
+                  _detailRow('Penjual', listing.seller),
+              ],
+              _detailRow('Status', tx.status),
+              _detailRow('Jadwal Temu', _formatDateTime(tx.jadwalTemu)),
+              _detailRow(
+                'Catatan Buyer',
+                tx.catatanBuyer.isNotEmpty ? tx.catatanBuyer : '-',
               ),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: 360,
-              height: 180,
-              child: _buildUlasanSection(transaksiId: tx.id),
-            ),
-          ],
+              if (tx.alasanBatal.isNotEmpty)
+                _detailRow('Alasan Batal', tx.alasanBatal),
+              _detailRow('Dibuat', _formatDateTime(tx.createdAt)),
+              const Divider(height: 20),
+              const Text(
+                'Ulasan',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: darkCharcoal,
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: 360,
+                height: 180,
+                child: _buildUlasanSection(transaksiId: tx.id),
+              ),
+            ],
+          ),
         ),
         actions: [
           // TODO: Restrict Terima/Selesaikan/Batalkan to buyer vs. seller once auth is ready.
