@@ -4,6 +4,12 @@ Aplikasi mobile (Flutter) dari **Reware.ui**, marketplace pakaian preloved yang 
 
 Tema: **Sustainable Living**, sub-tema **Slow Fashion & Conscious Shopping**.
 
+## Download APK
+
+**[⬇️ Download APK versi terbaru](https://github.com/004-Project-PBP/rewareui-mobile/releases/latest)**: buka link, lalu tap file `.apk` di bagian **Assets**. Tidak perlu login GitHub.
+
+Saat install, Android mungkin memblokir karena aplikasi bukan dari Play Store. Izinkan **Install unknown apps** untuk browser/file manager, lalu buka lagi file APK-nya.
+
 ## Anggota Kelompok & Pembagian Modul
 
 | No | Modul | Nama | NPM |
