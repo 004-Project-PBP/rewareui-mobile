@@ -28,7 +28,6 @@ class AuthService extends ChangeNotifier {
   bool restoring = false;
 
   bool get loggedIn => profile != null;
-  String? get sessionCookie => _cookie;
 
   Uri _uri(String path) => Uri.parse('$apiBase/api/$path');
 
