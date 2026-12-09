@@ -82,7 +82,7 @@ class _ListingPageState extends State<ListingPage> {
     } else {
       _mineIds = {};
     }
-    return _service.fetchListings(status: _status);
+    return _service.list(status: _status);
   }
 
   void _reload() {
