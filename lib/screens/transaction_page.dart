@@ -51,6 +51,10 @@ class _TransactionPageState extends State<TransactionPage> {
     _listingsFuture =
         ListingService.fetchListings().catchError((_) => <Listing>[]);
     _riwayatFuture = _loadRiwayat();
+    // Errors are shown by the FutureBuilder; don't also report them as
+    // unhandled when the Riwayat tab isn't on screen (e.g. logged out).
+    _riwayatFuture.ignore();
+    _transaksiFuture.ignore();
   }
 
   Future<
