@@ -94,7 +94,7 @@ class _MainNavigationState extends State<MainNavigation> {
   late final _pages = [
     HomePage(auth: widget.auth),
     const BrandPage(),
-    const ListingPage(),
+    ListingPage(auth: widget.auth),
     const CatalogPage(),
     TransactionPage(auth: widget.auth),
   ];

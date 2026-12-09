@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../models/listing.dart';
+import '../services/auth_service.dart';
 import '../services/listing_service.dart';
+import 'listing_form_page.dart';
 
 
 String rupiah(int n) {
@@ -14,32 +17,78 @@ String rupiah(int n) {
 }
 
 class ListingPage extends StatefulWidget {
-  const ListingPage({super.key});
+  const ListingPage({super.key, required this.auth});
+  final AuthService auth;
 
   @override
   State<ListingPage> createState() => _ListingPageState();
 }
 
 class _ListingPageState extends State<ListingPage> {
-  static const _filters = {
+  static const _filters = <String?, String>{
     null: 'Semua',
     'available': 'Tersedia',
     'booked': 'Dibooking',
     'sold': 'Terjual',
   };
+  static const _statuses = <String, String>{
+    'available': 'Tersedia',
+    'booked': 'Dibooking',
+    'sold': 'Terjual',
+    'archived': 'Diarsipkan',
+  };
 
+  late final ListingService _service = ListingService(widget.auth);
   String? _status;
+  bool _mine = false;
+  Set<int> _mineIds = {};
+  bool _wasLoggedIn = false;
   late Future<List<Listing>> _future;
 
   @override
   void initState() {
     super.initState();
-    _future = ListingService.fetchListings();
+    _wasLoggedIn = widget.auth.loggedIn;
+    _future = _load();
+    widget.auth.addListener(_onAuthChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.auth.removeListener(_onAuthChanged);
+    super.dispose();
+  }
+
+  void _onAuthChanged() {
+    if (!mounted || widget.auth.loggedIn == _wasLoggedIn) return;
+    _wasLoggedIn = widget.auth.loggedIn;
+    if (!_wasLoggedIn) _mine = false;
+    _reload();
+  }
+
+  Future<List<Listing>> _load() async {
+    if (widget.auth.loggedIn) {
+      try {
+        final mine = await _service.fetchMine();
+        _mineIds = mine.map((e) => e.id).toSet();
+        if (_mine) {
+          return _status == null
+              ? mine
+              : mine.where((e) => e.status == _status).toList();
+        }
+      } on ApiException {
+        if (_mine) rethrow;
+        _mineIds = {};
+      }
+    } else {
+      _mineIds = {};
+    }
+    return _service.list(status: _status);
   }
 
   void _reload() {
     setState(() {
-      _future = ListingService.fetchListings(status: _status);
+      _future = _load();
     });
   }
 
@@ -48,76 +97,269 @@ class _ListingPageState extends State<ListingPage> {
     await _future.catchError((_) => <Listing>[]);
   }
 
+  void _toast(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  Future<void> _openForm({Listing? existing}) async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ListingFormPage(service: _service, existing: existing),
+      ),
+    );
+    if (changed == true) {
+      _toast(existing == null ? 'Listing dibuat' : 'Listing diperbarui');
+      _reload();
+    }
+  }
+
+  Future<void> _changeStatus(Listing item, String status) async {
+    try {
+      await _service.setStatus(item.id, status);
+      _toast('Status diperbarui');
+      _reload();
+    } on ApiException catch (e) {
+      _toast(e.message);
+    }
+  }
+
+  Future<void> _confirmDelete(Listing item) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus listing?'),
+        content: Text('"${item.title}" akan dihapus permanen.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Batal')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Hapus')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await _service.delete(item.id);
+      _toast('Listing dihapus');
+      _reload();
+    } on ApiException catch (e) {
+      _toast(e.message);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Lapak Thrift')),
-      body: Column(
-        children: [
-          SizedBox(
-            height: 56,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              children: _filters.entries.map((e) {
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(e.value),
-                    selected: _status == e.key,
-                    onSelected: (_) {
-                      _status = e.key;
-                      _reload();
-                    },
+    return ListenableBuilder(
+      listenable: widget.auth,
+      builder: (context, _) {
+        final loggedIn = widget.auth.loggedIn;
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Lapak Thrift'),
+            actions: [
+              if (loggedIn)
+                IconButton(
+                  tooltip: 'Tambah listing',
+                  icon: const Icon(Icons.add_circle_outline),
+                  onPressed: () => _openForm(),
+                ),
+            ],
+          ),
+          body: Column(
+            children: [
+              if (loggedIn)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                  child: Row(
+                    children: [
+                      ChoiceChip(
+                        label: const Text('Semua listing'),
+                        selected: !_mine,
+                        onSelected: (_) {
+                          _mine = false;
+                          _reload();
+                        },
+                      ),
+                      const SizedBox(width: 8),
+                      ChoiceChip(
+                        label: const Text('Listing saya'),
+                        selected: _mine,
+                        onSelected: (_) {
+                          _mine = true;
+                          _reload();
+                        },
+                      ),
+                    ],
                   ),
-                );
-              }).toList(),
+                ),
+              SizedBox(
+                height: 56,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  children: _filters.entries.map((e) {
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(e.value),
+                        selected: _status == e.key,
+                        onSelected: (_) {
+                          _status = e.key;
+                          _reload();
+                        },
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+              Expanded(child: _buildList()),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildList() {
+    return FutureBuilder<List<Listing>>(
+      future: _future,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snap.hasError) {
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('${snap.error}', textAlign: TextAlign.center),
+                const SizedBox(height: 8),
+                FilledButton(
+                    onPressed: _reload, child: const Text('Coba lagi')),
+              ],
+            ),
+          );
+        }
+        final items = snap.data!;
+        if (items.isEmpty) {
+          return Center(
+            child: Text(_mine
+                ? 'Kamu belum punya listing.'
+                : 'Belum ada listing.'),
+          );
+        }
+        return RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 110),
+            itemCount: items.length,
+            itemBuilder: (_, i) => _ListingCard(
+              item: items[i],
+              onTap: () => _showDetail(items[i]),
             ),
           ),
-          Expanded(
-            child: FutureBuilder<List<Listing>>(
-              future: _future,
-              builder: (context, snap) {
-                if (snap.connectionState != ConnectionState.done) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snap.hasError) {
-                  return Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('${snap.error}', textAlign: TextAlign.center),
-                        const SizedBox(height: 8),
-                        FilledButton(
-                            onPressed: _reload, child: const Text('Coba lagi')),
-                      ],
+        );
+      },
+    );
+  }
+
+  void _showDetail(Listing item) {
+    final isOwner = _mineIds.contains(item.id);
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(
+                  height: 220,
+                  width: double.infinity,
+                  child: _Photo(url: item.photo),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(item.title, style: Theme.of(ctx).textTheme.titleLarge),
+              const SizedBox(height: 4),
+              Text(rupiah(item.price),
+                  style: Theme.of(ctx).textTheme.titleMedium),
+              const SizedBox(height: 12),
+              Text(item.description),
+              const Divider(height: 24),
+              Text('Brand: ${item.brandName ?? '-'}'),
+              Text('Kategori: ${item.categoryName ?? '-'}'),
+              Text('Ukuran: ${item.size}'),
+              Text('Kondisi: ${item.conditionLabel}'),
+              Text('Stok: ${item.stock}'),
+              Text('Titik COD: ${item.codPoint}'),
+              Text('Status: ${item.statusLabel}'),
+              Text('Penjual: ${item.seller}'),
+              if (isOwner) ...[
+                const Divider(height: 24),
+                Text('Ubah status', style: Theme.of(ctx).textTheme.titleSmall),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  children: _statuses.entries.map((e) {
+                    return ChoiceChip(
+                      label: Text(e.value),
+                      selected: item.status == e.key,
+                      onSelected: (_) {
+                        Navigator.pop(ctx);
+                        _changeStatus(item, e.key);
+                      },
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _openForm(existing: item);
+                        },
+                        icon: const Icon(Icons.edit_outlined),
+                        label: const Text('Edit'),
+                      ),
                     ),
-                  );
-                }
-                final items = snap.data!;
-                if (items.isEmpty) {
-                  return const Center(child: Text('Belum ada listing.'));
-                }
-                return RefreshIndicator(
-                  onRefresh: _refresh,
-                  child: ListView.builder(
-                    padding: const EdgeInsets.all(12),
-                    itemCount: items.length,
-                    itemBuilder: (_, i) => _ListingCard(item: items[i]),
-                  ),
-                );
-              },
-            ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _confirmDelete(item);
+                        },
+                        icon: const Icon(Icons.delete_outline),
+                        label: const Text('Hapus'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
 class _ListingCard extends StatelessWidget {
+  const _ListingCard({required this.item, required this.onTap});
   final Listing item;
-  const _ListingCard({required this.item});
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -126,7 +368,7 @@ class _ListingCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       margin: const EdgeInsets.only(bottom: 12),
       child: InkWell(
-        onTap: () => _showDetail(context),
+        onTap: onTap,
         child: Row(
           children: [
             SizedBox(width: 110, height: 110, child: _Photo(url: item.photo)),
@@ -164,54 +406,11 @@ class _ListingCard extends StatelessWidget {
       ),
     );
   }
-
-  void _showDetail(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: SizedBox(
-                    height: 220,
-                    width: double.infinity,
-                    child: _Photo(url: item.photo)),
-              ),
-              const SizedBox(height: 12),
-              Text(item.title,
-                  style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 4),
-              Text(rupiah(item.price),
-                  style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 12),
-              Text(item.description),
-              const Divider(height: 24),
-              Text('Brand: ${item.brandName ?? '-'}'),
-              Text('Kategori: ${item.categoryName ?? '-'}'),
-              Text('Ukuran: ${item.size}'),
-              Text('Kondisi: ${item.conditionLabel}'),
-              Text('Stok: ${item.stock}'),
-              Text('Titik COD: ${item.codPoint}'),
-              Text('Status: ${item.statusLabel}'),
-              Text('Penjual: ${item.seller}'),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _Photo extends StatelessWidget {
-  final String? url;
   const _Photo({this.url});
+  final String? url;
 
   @override
   Widget build(BuildContext context) {
