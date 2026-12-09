@@ -1,11 +1,31 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import '../config.dart';
 import '../models/titik_cod.dart';
 import '../models/transaksi_cod.dart';
 import '../models/ulasan.dart';
 
 class TransaksiService {
-  static const String baseUrl = 'http://localhost:8000/transaksi/api';
+  static String get baseUrl => '$apiBase/transaksi/api';
+
+  static String _extractError(http.Response res) {
+    try {
+      final decoded = jsonDecode(res.body);
+      if (decoded is Map) {
+        if (decoded['detail'] != null) return decoded['detail'].toString();
+        final msgs = <String>[];
+        decoded.forEach((_, v) {
+          if (v is List) {
+            msgs.addAll(v.map((e) => e.toString()));
+          } else if (v != null) {
+            msgs.add(v.toString());
+          }
+        });
+        if (msgs.isNotEmpty) return msgs.join('\n');
+      }
+    } catch (_) {}
+    return 'Request gagal (${res.statusCode})';
+  }
 
   static Future<List<TitikCod>> fetchTitikCod() async {
     final response = await http.get(Uri.parse('$baseUrl/titik-cod/'));
@@ -23,31 +43,36 @@ class TransaksiService {
     throw Exception('Failed to load Transaksi (${response.statusCode})');
   }
 
-
   static Future<bool> createTitikCod(TitikCod titik) async {
     final response = await http.post(
       Uri.parse('$baseUrl/titik-cod/'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode(titik.toJson()),
     );
-    return response.statusCode == 201;
+    if (response.statusCode == 201) return true;
+    throw Exception(_extractError(response));
   }
+
   static Future<bool> createTransaksi(TransaksiCod transaksi) async {
     final response = await http.post(
       Uri.parse('$baseUrl/transaksi/'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode(transaksi.toJson()),
     );
-    return response.statusCode == 201;
+    if (response.statusCode == 201) return true;
+    throw Exception(_extractError(response));
   }
+
   static Future<bool> createUlasan(Ulasan ulasan) async {
     final response = await http.post(
       Uri.parse('$baseUrl/ulasan/'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode(ulasan.toJson()),
     );
-    return response.statusCode == 201;
+    if (response.statusCode == 201) return true;
+    throw Exception(_extractError(response));
   }
+
   static Future<List<Ulasan>> fetchUlasan({String? transaksiId}) async {
     final uri = transaksiId != null && transaksiId.isNotEmpty
         ? Uri.parse('$baseUrl/ulasan/?transaksi=$transaksiId')
@@ -84,6 +109,7 @@ class TransaksiService {
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode(body),
     );
-    return response.statusCode == 200;
+    if (response.statusCode == 200) return true;
+    throw Exception(_extractError(response));
   }
 }

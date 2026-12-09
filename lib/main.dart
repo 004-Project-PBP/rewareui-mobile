@@ -96,7 +96,7 @@ class _MainNavigationState extends State<MainNavigation> {
     const BrandPage(),
     const ListingPage(),
     const CatalogPage(),
-    const TransactionPage(),
+    TransactionPage(auth: widget.auth),
   ];
 
   @override
