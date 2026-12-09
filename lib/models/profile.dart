@@ -1,5 +1,7 @@
 class UserProfile {
   const UserProfile({
+    this.idUser,
+    this.isAdmin = false,
     required this.email,
     required this.name,
     required this.role,
@@ -14,10 +16,12 @@ class UserProfile {
   });
 
   final String email, name, role, displayName, faculty, phone, photoUrl, codPoint;
-  final int? batch;
-  final bool isVerified, isComplete;
+  final int? idUser, batch;
+  final bool isAdmin, isVerified, isComplete;
 
   factory UserProfile.fromJson(Map<String, dynamic> j) => UserProfile(
+        idUser: j['id_user'] as int?,
+        isAdmin: j['is_admin'] as bool? ?? false,
         email: j['email'] as String? ?? '',
         name: j['name'] as String? ?? '',
         role: j['role'] as String? ?? 'buyer',
