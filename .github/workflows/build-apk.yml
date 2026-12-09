@@ -28,7 +28,13 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter test
-      - run: flutter build apk --release --dart-define=API_BASE=${{ env.API_BASE }}
+      - name: Build APK
+        run: |
+          set -o pipefail
+          flutter build apk --release --dart-define=API_BASE=${{ env.API_BASE }} 2>&1 | tee build.log
+      - name: Report build errors
+        if: failure()
+        run: grep -iE "error|exception|failed|what went wrong|>" build.log | tail -30 | while IFS= read -r l; do echo "::error::$l"; done
       - uses: actions/upload-artifact@v6
         with:
           name: rewareui-apk
