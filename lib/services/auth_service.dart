@@ -27,10 +27,15 @@ class AuthService extends ChangeNotifier {
   bool restoring = false;
 
   bool get loggedIn => profile != null;
+  String? get sessionCookie => _cookie;
 
   Uri _uri(String path) => Uri.parse('$apiBase/api/$path');
 
-  Future<dynamic> _send(String method, String path, [Map<String, dynamic>? body]) async {
+  Future<dynamic> _send(
+    String method,
+    String path, [
+    Map<String, dynamic>? body,
+  ]) async {
     final req = http.Request(method, _uri(path));
     req.headers['Accept'] = 'application/json';
     if (body != null) {
@@ -51,7 +56,8 @@ class AuthService extends ChangeNotifier {
     final setCookie = res.headers['set-cookie'];
     if (setCookie != null) {
       final m = RegExp(r'sessionid=([^;,\s]*)').firstMatch(setCookie);
-      if (m != null) _cookie = m.group(1)!.isEmpty ? null : 'sessionid=${m.group(1)}';
+      if (m != null)
+        _cookie = m.group(1)!.isEmpty ? null : 'sessionid=${m.group(1)}';
     }
 
     dynamic data;
@@ -62,7 +68,8 @@ class AuthService extends ChangeNotifier {
         data = null;
       }
     }
-    if (res.statusCode >= 400) throw ApiException(_errorMessage(data, res.statusCode));
+    if (res.statusCode >= 400)
+      throw ApiException(_errorMessage(data, res.statusCode));
     return data;
   }
 
@@ -102,11 +109,16 @@ class AuthService extends ChangeNotifier {
     final p = await _send('GET', 'profile/');
     final b = await _send('GET', 'profile/brands/') as List;
     profile = UserProfile.fromJson(p as Map<String, dynamic>);
-    brands = b.map((e) => FavoriteBrand.fromJson(e as Map<String, dynamic>)).toList();
+    brands = b
+        .map((e) => FavoriteBrand.fromJson(e as Map<String, dynamic>))
+        .toList();
   }
 
   Future<void> login(String email, String password) async {
-    await _send('POST', 'auth/login/', {'email': email.trim(), 'password': password});
+    await _send('POST', 'auth/login/', {
+      'email': email.trim(),
+      'password': password,
+    });
     await _loadAll();
     notifyListeners();
   }

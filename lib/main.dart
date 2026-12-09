@@ -37,7 +37,9 @@ class _RewareAppState extends State<RewareApp> {
     markOnboardingSeen();
     setState(() {
       _onboarding = false;
-      _startTab = exit == OnboardingExit.signIn ? MainNavigation.profileTab : MainNavigation.shopTab;
+      _startTab = exit == OnboardingExit.signIn
+          ? MainNavigation.profileTab
+          : MainNavigation.shopTab;
     });
   }
 
@@ -67,12 +69,12 @@ class DiscoveryRoutes {
   static const String adminStats = '/katalog/admin/statistik';
 
   static Map<String, WidgetBuilder> get table => {
-        catalog: (_) => const CatalogPage(),
-        wishlist: (_) => const WishlistPage(),
-        savedSearches: (_) => const SavedSearchesPage(),
-        history: (_) => const SearchHistoryPage(),
-        adminStats: (_) => const AdminStatsPage(),
-      };
+    catalog: (_) => const CatalogPage(),
+    wishlist: (_) => const WishlistPage(),
+    savedSearches: (_) => const SavedSearchesPage(),
+    history: (_) => const SearchHistoryPage(),
+    adminStats: (_) => const AdminStatsPage(),
+  };
 }
 
 class MainNavigation extends StatefulWidget {
@@ -93,7 +95,7 @@ class _MainNavigationState extends State<MainNavigation> {
   // Index 3 is the catalog directly (no wrapper, no FAB menu).
   late final _pages = [
     HomePage(auth: widget.auth),
-    const BrandPage(),
+    BrandPage(auth: widget.auth),
     const ListingPage(),
     const CatalogPage(),
     const TransactionPage(),
@@ -111,7 +113,11 @@ class _MainNavigationState extends State<MainNavigation> {
           NavItem(Icons.sell_outlined, Icons.sell_rounded, 'Brand'),
           NavItem(Icons.storefront_outlined, Icons.storefront_rounded, 'Lapak'),
           NavItem(Icons.search_rounded, Icons.manage_search_rounded, 'Katalog'),
-          NavItem(Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Transaksi'),
+          NavItem(
+            Icons.receipt_long_outlined,
+            Icons.receipt_long_rounded,
+            'Transaksi',
+          ),
         ],
       ),
     );
