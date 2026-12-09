@@ -21,6 +21,7 @@ class AuthService extends ChangeNotifier {
 
   final http.Client _client;
   String? _cookie; // non-web platforms keep the session cookie by hand
+  String? get sessionCookie => _cookie;
 
   UserProfile? profile;
   List<FavoriteBrand> brands = [];
