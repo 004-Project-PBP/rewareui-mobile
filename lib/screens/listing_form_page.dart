@@ -158,7 +158,12 @@ class _ListingFormPageState extends State<ListingFormPage> {
                   const SizedBox(height: 12),
                   DropdownButtonFormField<int>(
                     initialValue: _brand,
-                    decoration: const InputDecoration(labelText: 'Brand'),
+                    decoration: InputDecoration(
+                      labelText: 'Brand',
+                      helperText: (o['brands'] as List).isEmpty
+                          ? 'Belum ada data brand di server'
+                          : null,
+                    ),
                     items: _idItems(o['brands']),
                     onChanged: (v) => _brand = v,
                     validator: (v) => v == null ? 'Pilih brand' : null,
@@ -166,7 +171,12 @@ class _ListingFormPageState extends State<ListingFormPage> {
                   const SizedBox(height: 12),
                   DropdownButtonFormField<int>(
                     initialValue: _category,
-                    decoration: const InputDecoration(labelText: 'Kategori'),
+                    decoration: InputDecoration(
+                      labelText: 'Kategori',
+                      helperText: (o['categories'] as List).isEmpty
+                          ? 'Belum ada data kategori di server'
+                          : null,
+                    ),
                     items: _idItems(o['categories']),
                     onChanged: (v) => _category = v,
                     validator: (v) => v == null ? 'Pilih kategori' : null,
