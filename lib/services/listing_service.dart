@@ -7,6 +7,7 @@ import '../config.dart';
 import '../models/listing.dart';
 import 'auth_service.dart';
 import 'client_stub.dart' if (dart.library.js_interop) 'client_web.dart';
+import 'dart:typed_data';
 
 class ListingService {
   ListingService(this.auth, {http.Client? client})
@@ -23,20 +24,37 @@ class ListingService {
     String path, {
     Map<String, dynamic>? body,
     Map<String, String>? query,
+    Uint8List? photo,
+    String? photoName,
   }) async {
-    final req = http.Request(method, _uri(path, query));
-    req.headers['Accept'] = 'application/json';
-    if (body != null) {
-      req.headers['Content-Type'] = 'application/json';
-      req.body = jsonEncode(body);
+    final http.BaseRequest req;
+    if (photo != null) {
+      final m = http.MultipartRequest(method, _uri(path, query));
+      body?.forEach((k, v) {
+        if (v != null) m.fields[k] = v.toString();
+      });
+      m.files.add(http.MultipartFile.fromBytes(
+        'photo',
+        photo,
+        filename: photoName ?? 'photo.jpg',
+      ));
+      req = m;
+    } else {
+      final r = http.Request(method, _uri(path, query));
+      if (body != null) {
+        r.headers['Content-Type'] = 'application/json';
+        r.body = jsonEncode(body);
+      }
+      req = r;
     }
+    req.headers['Accept'] = 'application/json';
     final cookie = auth.sessionCookie;
     if (!kIsWeb && cookie != null) req.headers['Cookie'] = cookie;
 
     final http.Response res;
     try {
       res = await http.Response.fromStream(
-        await _client.send(req).timeout(const Duration(seconds: 15)),
+        await _client.send(req).timeout(const Duration(seconds: 30)),
       );
     } on Exception {
       throw ApiException('Tidak bisa terhubung ke server.');
@@ -101,11 +119,14 @@ class ListingService {
   Future<Map<String, dynamic>> fetchOptions() async =>
       (await _send('GET', 'options/')) as Map<String, dynamic>;
 
-  Future<void> create(Map<String, dynamic> body) =>
-      _send('POST', 'listings/', body: body);
+  Future<void> create(Map<String, dynamic> body,
+          {Uint8List? photo, String? photoName}) =>
+      _send('POST', 'listings/', body: body, photo: photo, photoName: photoName);
 
-  Future<void> update(int id, Map<String, dynamic> body) =>
-      _send('PATCH', 'listings/$id/', body: body);
+  Future<void> update(int id, Map<String, dynamic> body,
+          {Uint8List? photo, String? photoName}) =>
+      _send('PATCH', 'listings/$id/',
+          body: body, photo: photo, photoName: photoName);
 
   Future<void> delete(int id) => _send('DELETE', 'listings/$id/');
 
