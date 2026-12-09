@@ -1,0 +1,223 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../models/listing.dart';
+import '../models/profile.dart' show codPointChoices;
+import '../services/auth_service.dart' show ApiException;
+import '../services/listing_service.dart';
+
+class ListingFormPage extends StatefulWidget {
+  const ListingFormPage({super.key, required this.service, this.existing});
+  final ListingService service;
+  final Listing? existing;
+
+  @override
+  State<ListingFormPage> createState() => _ListingFormPageState();
+}
+
+class _ListingFormPageState extends State<ListingFormPage> {
+  final _formKey = GlobalKey<FormState>();
+  late final _title = TextEditingController(text: widget.existing?.title);
+  late final _desc = TextEditingController(text: widget.existing?.description);
+  late final _price =
+      TextEditingController(text: widget.existing?.price.toString());
+  late final _stock =
+      TextEditingController(text: (widget.existing?.stock ?? 1).toString());
+
+  Map<String, dynamic>? _options;
+  String? _loadError;
+  int? _brand;
+  int? _category;
+  String _size = 'M';
+  String _condition = 'good';
+  String? _cod;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadOptions();
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _desc.dispose();
+    _price.dispose();
+    _stock.dispose();
+    super.dispose();
+  }
+
+  int? _idByName(dynamic list, String? name) {
+    if (name == null) return null;
+    for (final m in (list as List)) {
+      if (m['name'] == name) return m['id'] as int;
+    }
+    return null;
+  }
+
+  Future<void> _loadOptions() async {
+    try {
+      final o = await widget.service.fetchOptions();
+      final ex = widget.existing;
+      if (!mounted) return;
+      setState(() {
+        _options = o;
+        if (ex != null) {
+          _brand = _idByName(o['brands'], ex.brandName);
+          _category = _idByName(o['categories'], ex.categoryName);
+          if (ex.size.isNotEmpty) _size = ex.size;
+          for (final c in (o['conditions'] as List)) {
+            if (c['label'] == ex.conditionLabel) _condition = c['value'] as String;
+          }
+          if (codPointChoices.containsValue(ex.codPoint)) _cod = ex.codPoint;
+        }
+      });
+    } on ApiException catch (err) {
+      if (!mounted) return;
+      setState(() => _loadError = err.message);
+    }
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+    final body = <String, dynamic>{
+      'title': _title.text.trim(),
+      'description': _desc.text.trim(),
+      'brand': _brand,
+      'category': _category,
+      'size': _size,
+      'condition': _condition,
+      'price': int.parse(_price.text.trim()),
+      'stock': int.parse(_stock.text.trim()),
+      'cod_point': _cod,
+    };
+    try {
+      if (widget.existing == null) {
+        await widget.service.create(body);
+      } else {
+        await widget.service.update(widget.existing!.id, body);
+      }
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } on ApiException catch (err) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err.message)));
+    }
+  }
+
+  String? _required(String? v) =>
+      (v == null || v.trim().isEmpty) ? 'Wajib diisi' : null;
+
+  String? _number(String? v) {
+    if (v == null || int.tryParse(v.trim()) == null) return 'Isi dengan angka';
+    return null;
+  }
+
+  List<DropdownMenuItem<int>> _idItems(dynamic list) => (list as List)
+      .map<DropdownMenuItem<int>>((m) => DropdownMenuItem(
+          value: m['id'] as int, child: Text(m['name'] as String)))
+      .toList();
+
+  List<DropdownMenuItem<String>> _valueItems(dynamic list) => (list as List)
+      .map<DropdownMenuItem<String>>((m) => DropdownMenuItem(
+          value: m['value'] as String, child: Text(m['label'] as String)))
+      .toList();
+
+  @override
+  Widget build(BuildContext context) {
+    final o = _options;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.existing == null ? 'Tambah listing' : 'Edit listing'),
+      ),
+      body: o == null
+          ? Center(
+              child: _loadError != null
+                  ? Text(_loadError!)
+                  : const CircularProgressIndicator(),
+            )
+          : Form(
+              key: _formKey,
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  TextFormField(
+                    controller: _title,
+                    decoration: const InputDecoration(labelText: 'Judul'),
+                    validator: _required,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _desc,
+                    decoration: const InputDecoration(labelText: 'Deskripsi'),
+                    maxLines: 3,
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<int>(
+                    initialValue: _brand,
+                    decoration: const InputDecoration(labelText: 'Brand'),
+                    items: _idItems(o['brands']),
+                    onChanged: (v) => _brand = v,
+                    validator: (v) => v == null ? 'Pilih brand' : null,
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<int>(
+                    initialValue: _category,
+                    decoration: const InputDecoration(labelText: 'Kategori'),
+                    items: _idItems(o['categories']),
+                    onChanged: (v) => _category = v,
+                    validator: (v) => v == null ? 'Pilih kategori' : null,
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: _size,
+                    decoration: const InputDecoration(labelText: 'Ukuran'),
+                    items: _valueItems(o['sizes']),
+                    onChanged: (v) => _size = v ?? _size,
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: _condition,
+                    decoration: const InputDecoration(labelText: 'Kondisi'),
+                    items: _valueItems(o['conditions']),
+                    onChanged: (v) => _condition = v ?? _condition,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _price,
+                    decoration: const InputDecoration(
+                        labelText: 'Harga (Rp)', prefixText: 'Rp '),
+                    keyboardType: TextInputType.number,
+                    validator: _number,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _stock,
+                    decoration: const InputDecoration(labelText: 'Stok'),
+                    keyboardType: TextInputType.number,
+                    validator: _number,
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: _cod,
+                    decoration: const InputDecoration(labelText: 'Titik COD'),
+                    items: codPointChoices.values
+                        .map((l) => DropdownMenuItem(value: l, child: Text(l)))
+                        .toList(),
+                    onChanged: (v) => _cod = v,
+                    validator: (v) => v == null ? 'Pilih titik COD' : null,
+                  ),
+                  const SizedBox(height: 24),
+                  FilledButton(
+                    onPressed: _saving ? null : _submit,
+                    child: Text(_saving ? 'Menyimpan...' : 'Simpan'),
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
+}
