@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'dart:typed_data';
+import 'package:image_picker/image_picker.dart';
 
 import '../models/listing.dart';
 import '../models/profile.dart' show codPointChoices;
@@ -31,6 +33,8 @@ class _ListingFormPageState extends State<ListingFormPage> {
   String _condition = 'good';
   String? _cod;
   bool _saving = false;
+  Uint8List? _photoBytes;
+  String? _photoName;
 
   @override
   void initState() {
@@ -78,6 +82,54 @@ class _ListingFormPageState extends State<ListingFormPage> {
     }
   }
 
+  Future<void> _pickPhoto() async {
+    final f = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1280,
+      imageQuality: 80,
+    );
+    if (f == null) return;
+    final bytes = await f.readAsBytes();
+    if (!mounted) return;
+    setState(() {
+      _photoBytes = bytes;
+      _photoName = f.name;
+    });
+  }
+
+  Widget _photoPicker() {
+    final existingUrl = widget.existing?.photo;
+    Widget child;
+    if (_photoBytes != null) {
+      child = Image.memory(_photoBytes!, fit: BoxFit.cover);
+    } else if (existingUrl != null && existingUrl.isNotEmpty) {
+      child = Image.network(existingUrl, fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined));
+    } else {
+      child = const Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.add_photo_alternate_outlined, size: 40),
+          SizedBox(height: 4),
+          Text('Tambah foto'),
+        ],
+      );
+    }
+    return InkWell(
+      onTap: _pickPhoto,
+      borderRadius: BorderRadius.circular(12),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          height: 180,
+          width: double.infinity,
+          color: Colors.grey.shade200,
+          child: child,
+        ),
+      ),
+    );
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
@@ -94,9 +146,11 @@ class _ListingFormPageState extends State<ListingFormPage> {
     };
     try {
       if (widget.existing == null) {
-        await widget.service.create(body);
+        await widget.service.create(body,
+            photo: _photoBytes, photoName: _photoName);
       } else {
-        await widget.service.update(widget.existing!.id, body);
+        await widget.service.update(widget.existing!.id, body,
+            photo: _photoBytes, photoName: _photoName);
       }
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -144,6 +198,8 @@ class _ListingFormPageState extends State<ListingFormPage> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  _photoPicker(),
+                  const SizedBox(height: 16),
                   TextFormField(
                     controller: _title,
                     decoration: const InputDecoration(labelText: 'Judul'),
