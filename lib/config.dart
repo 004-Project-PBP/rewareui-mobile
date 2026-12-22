@@ -4,5 +4,5 @@
 // HP asli / APK final: pakai URL PWS lewat --dart-define yang sama.
 const String apiBase = String.fromEnvironment(
   'API_BASE',
-  defaultValue: 'http://10.0.2.2:8000',
+  defaultValue: 'https://zhillan-baniaksa-rewareui.pws.cs.ui.ac.id/',
 );
