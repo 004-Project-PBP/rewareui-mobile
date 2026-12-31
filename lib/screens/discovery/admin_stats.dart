@@ -7,7 +7,7 @@ class AdminStatsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Statistik pencarian (Admin)'),
+        title: const Text('Statistik pencarian (Admin)', style: TextStyle(color: Color(0xFFEFEEEA))),
         backgroundColor: const Color(0xFF1F1F1F),
         foregroundColor: const Color(0xFFEFEEEA),
       ),

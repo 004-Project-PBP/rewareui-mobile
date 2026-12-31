@@ -15,7 +15,7 @@ class _SavedSearchesPageState extends State<SavedSearchesPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Pencarian tersimpan'),
+        title: const Text('Pencarian tersimpan', style: TextStyle(color: Color(0xFFEFEEEA))),
         backgroundColor: const Color(0xFF1F1F1F),
         foregroundColor: const Color(0xFFEFEEEA),
       ),

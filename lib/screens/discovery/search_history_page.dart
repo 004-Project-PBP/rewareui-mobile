@@ -15,7 +15,7 @@ class _SearchHistoryPageState extends State<SearchHistoryPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Riwayat pencarian'),
+        title: const Text('Riwayat pencarian', style: TextStyle(color: Color(0xFFEFEEEA))),
         backgroundColor: const Color(0xFF1F1F1F),
         foregroundColor: const Color(0xFFEFEEEA),
         actions: [

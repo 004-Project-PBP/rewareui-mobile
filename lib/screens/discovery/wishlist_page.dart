@@ -24,7 +24,7 @@ class _WishlistPageState extends State<WishlistPage> {
     return Scaffold(
       backgroundColor: _paper,
       appBar: AppBar(
-        title: const Text('Wishlist'),
+        title: const Text('Wishlist', style: TextStyle(color: Color(0xFFEFEEEA))),
         backgroundColor: _ink,
         foregroundColor: const Color(0xFFEFEEEA),
       ),
@@ -93,7 +93,8 @@ class _WishlistPageState extends State<WishlistPage> {
             decoration: BoxDecoration(
                 color: const Color(0xFFE8EBEF), borderRadius: BorderRadius.circular(2)),
             child: entry.item.photo != null
-                ? Image.asset('assets/img/${entry.item.photo}', fit: BoxFit.cover)
+                ? Image.network(entry.item.photo!, fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const SizedBox())
                 : null,
           ),
           const SizedBox(width: 16),
