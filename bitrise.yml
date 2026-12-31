@@ -5,7 +5,7 @@ project_type: flutter
 app:
   envs:
   # Override in Bitrise: Workflow Editor > Secrets / App Env Vars.
-  - API_BASE: https://zhillan-baniaksa-rewareui.pws.cs.ui.ac.id
+  - API_BASE: https://rewareui.zhillan.my.id
 
 workflows:
   primary:

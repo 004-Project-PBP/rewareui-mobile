@@ -44,7 +44,7 @@ Aplikasi mobile terhubung ke proyek Django Reware.ui (Proyek Tengah Semester) me
 3. Respons JSON di-parse menjadi model Dart, lalu ditampilkan pada halaman modul terkait.
 4. Autentikasi dilakukan melalui endpoint login sehingga request berikutnya membawa sesi pengguna.
 
-- **Web service:** https://zhillan-baniaksa-rewareui.pws.cs.ui.ac.id/
+- **Web service:** https://rewareui.zhillan.my.id/
 
 ## Daftar Endpoint Django REST Framework
 
