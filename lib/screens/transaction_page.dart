@@ -24,6 +24,9 @@ class _TransactionPageState extends State<TransactionPage> {
   static const Color oliveBg = Color(0xFFDDE7D3);
   static const Color oliveText = Color(0xFF2F4F2F);
 
+  late final _service = TransaksiService(widget.auth);
+  int? _loadedUserId;
+
   late Future<List<TransaksiCod>> _transaksiFuture;
   late Future<List<TitikCod>> _titikCodFuture;
   late Future<List<Listing>> _listingsFuture;
@@ -43,11 +46,24 @@ class _TransactionPageState extends State<TransactionPage> {
   void initState() {
     super.initState();
     _loadData();
+    widget.auth.addListener(_onAuthChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.auth.removeListener(_onAuthChanged);
+    super.dispose();
+  }
+
+  // Transactions belong to the logged-in user, so reload when that changes.
+  void _onAuthChanged() {
+    if (_currentUserId != _loadedUserId) _refreshData();
   }
 
   void _loadData() {
-    _transaksiFuture = TransaksiService.fetchTransaksi();
-    _titikCodFuture = TransaksiService.fetchTitikCod();
+    _loadedUserId = _currentUserId;
+    _transaksiFuture = _service.fetchTransaksi();
+    _titikCodFuture = _service.fetchTitikCod();
     _listingsFuture =
         ListingService.fetchListings().catchError((_) => <Listing>[]);
     _riwayatFuture = _loadRiwayat();
@@ -646,7 +662,7 @@ class _TransactionPageState extends State<TransactionPage> {
                           isActive: true,
                         );
                         final ok =
-                            await TransaksiService.createTitikCod(newTitik);
+                            await _service.createTitikCod(newTitik);
                         if (!context.mounted) return;
                         Navigator.pop(context);
                         if (ok) {
@@ -866,7 +882,7 @@ class _TransactionPageState extends State<TransactionPage> {
 
                       try {
                         final ok =
-                            await TransaksiService.createTransaksi(newTx);
+                            await _service.createTransaksi(newTx);
                         if (!context.mounted) return;
                         Navigator.pop(context);
                         if (ok) {
@@ -964,7 +980,7 @@ class _TransactionPageState extends State<TransactionPage> {
     String? alasanBatal,
   }) async {
     try {
-      final ok = await TransaksiService.updateStatus(
+      final ok = await _service.updateStatus(
         transaksiId,
         newStatus,
         alasanBatal: alasanBatal,
@@ -1194,7 +1210,7 @@ class _TransactionPageState extends State<TransactionPage> {
 
                       try {
                         final ok =
-                            await TransaksiService.createUlasan(newUlasan);
+                            await _service.createUlasan(newUlasan);
                         if (!context.mounted) return;
                         Navigator.pop(context);
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -1241,7 +1257,7 @@ class _TransactionPageState extends State<TransactionPage> {
 
   Widget _buildUlasanSection({required TransaksiCod tx}) {
     return FutureBuilder<List<Ulasan>>(
-      future: TransaksiService.fetchUlasan(transaksiId: tx.id),
+      future: _service.fetchUlasan(transaksiId: tx.id),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());

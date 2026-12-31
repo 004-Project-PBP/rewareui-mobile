@@ -9,7 +9,7 @@ on:
 
 env:
   # Override with a repo variable (Settings > Variables > Actions) named API_BASE.
-  API_BASE: ${{ vars.API_BASE || 'https://zhillan-baniaksa-rewareui.pws.cs.ui.ac.id' }}
+  API_BASE: ${{ vars.API_BASE || 'https://rewareui.zhillan.my.id' }}
 
 jobs:
   build:
