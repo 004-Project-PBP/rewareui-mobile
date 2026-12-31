@@ -108,6 +108,19 @@ class ListingService {
         .toList();
   }
 
+  /// Items still available in the public catalog.
+  static Future<List<Listing>> fetchCatalog() async {
+    final res = await http
+        .get(Uri.parse('$apiBase/katalog/api/items/'))
+        .timeout(const Duration(seconds: 15));
+    if (res.statusCode != 200) {
+      throw Exception('Gagal memuat katalog (${res.statusCode})');
+    }
+    return (jsonDecode(utf8.decode(res.bodyBytes)) as List)
+        .map((e) => Listing.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
   Future<List<Listing>> list({String? status}) async => _toListings(
         await _send('GET', 'listings/',
             query: {'status': ?status}),

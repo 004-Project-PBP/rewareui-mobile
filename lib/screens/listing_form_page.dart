@@ -7,6 +7,13 @@ import '../models/profile.dart' show codPointChoices;
 import '../services/auth_service.dart' show ApiException;
 import '../services/listing_service.dart';
 
+/// Parses "75000" or "75.000"; null when the text is not a whole number.
+int? parseAmount(String? text) {
+  final t = (text ?? '').trim();
+  if (!RegExp(r'^(\d+|\d{1,3}([.,]\d{3})+)$').hasMatch(t)) return null;
+  return int.tryParse(t.replaceAll(RegExp('[.,]'), ''));
+}
+
 class ListingFormPage extends StatefulWidget {
   const ListingFormPage({super.key, required this.service, this.existing});
   final ListingService service;
@@ -140,8 +147,8 @@ class _ListingFormPageState extends State<ListingFormPage> {
       'category': _category,
       'size': _size,
       'condition': _condition,
-      'price': int.parse(_price.text.trim()),
-      'stock': int.parse(_stock.text.trim()),
+      'price': parseAmount(_price.text),
+      'stock': parseAmount(_stock.text),
       'cod_point': _cod,
     };
     try {
@@ -166,8 +173,9 @@ class _ListingFormPageState extends State<ListingFormPage> {
       (v == null || v.trim().isEmpty) ? 'Wajib diisi' : null;
 
   String? _number(String? v) {
-    if (v == null || int.tryParse(v.trim()) == null) return 'Isi dengan angka';
-    return null;
+    final n = parseAmount(v);
+    if (n == null) return 'Isi dengan angka';
+    return n < 1 ? 'Harus lebih dari 0' : null;
   }
 
   List<DropdownMenuItem<int>> _idItems(dynamic list) => (list as List)

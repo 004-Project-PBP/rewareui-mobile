@@ -156,11 +156,14 @@ class _ListingPageState extends State<ListingPage> {
       listenable: widget.auth,
       builder: (context, _) {
         final loggedIn = widget.auth.loggedIn;
+        final profile = widget.auth.profile;
+        final canSell =
+            profile != null && (profile.role == 'seller' || profile.isAdmin);
         return Scaffold(
           appBar: AppBar(
             title: const Text('Lapak Thrift'),
             actions: [
-              if (loggedIn)
+              if (canSell)
                 IconButton(
                   tooltip: 'Tambah listing',
                   icon: const Icon(Icons.add_circle_outline),

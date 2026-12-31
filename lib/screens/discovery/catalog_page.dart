@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import '../../models/listing.dart';
+import '../../services/listing_service.dart';
 import '../../state/discovery_store.dart';
+import '../listing_page.dart' show rupiah;
 
 class CatalogPage extends StatefulWidget {
   const CatalogPage({super.key, this.categorySlug, this.brandSlug});
@@ -13,36 +15,49 @@ class CatalogPage extends StatefulWidget {
 }
 
 class _CatalogPageState extends State<CatalogPage> {
-  final List<Category> _categories = [
-    Category(name: 'Atasan', slug: 'atasan', count: 128),
-    Category(name: 'Bawahan', slug: 'bawahan', count: 94),
-    Category(name: 'Outer', slug: 'outer', count: 41),
-    Category(name: 'Sepatu', slug: 'sepatu', count: 57),
-    Category(name: 'Aksesori', slug: 'aksesori', count: 33),
-  ];
+  List<Listing> _items = [];
+  bool _loading = true;
+  String? _error;
 
-  final List<Brand> _brands = [
-    Brand(name: 'Uniqlo', slug: 'uniqlo', logo: 'uniqlo.png'),
-    Brand(name: 'Zara', slug: 'zara', logo: 'zara.png'),
-    Brand(name: 'H&M', slug: 'hm', logo: 'hm.png'),
-  ];
+  static const double _priceLimit = 500000;
 
-  final List<Listing> _items = [
-    Listing(
-      id: 1, seller: 'seller.demo', title: 'Kemeja linen oversize',
-      description: 'Kemeja linen oversize dari Uniqlo', photo: 'KemejaLinenOversize.png',
-      brandName: 'Uniqlo', categoryName: 'atasan', size: 'L', conditionLabel: 'seperti_baru',
-      price: 85000, retailPrice: 283000, savingsPercent: 70, stock: 1,
-      codPoint: 'Balairung', status: 'tersedia', statusLabel: 'Tersedia',
-    ),
-    Listing(
-      id: 2, seller: 'seller.demo', title: 'Kaos boxy heavyweight',
-      description: 'Kaos boxy heavyweight dari H&M', photo: 'kaosboxyheavyweight.png',
-      brandName: 'H&M', categoryName: 'atasan', size: 'M', conditionLabel: 'baik',
-      price: 45000, retailPrice: 118000, savingsPercent: 62, stock: 1,
-      codPoint: 'Balairung', status: 'tersedia', statusLabel: 'Tersedia',
-    ),
-  ];
+  static String _slug(String? name) => (name ?? '').toLowerCase();
+
+  // Filter choices come from the items the server returned.
+  List<Category> get _categories {
+    final counts = <String, int>{};
+    for (final i in _items) {
+      counts.update(i.categoryName ?? '', (n) => n + 1, ifAbsent: () => 1);
+    }
+    return _sorted(counts.keys)
+        .map((n) => Category(name: n, slug: _slug(n), count: counts[n]!))
+        .toList();
+  }
+
+  List<Brand> get _brands => _sorted(_items
+          .where((i) => _slug(i.categoryName) == _selectedCategory)
+          .map((i) => i.brandName ?? ''))
+      .map((n) => Brand(name: n, slug: _slug(n)))
+      .toList();
+
+  List<String> _sorted(Iterable<String> values) =>
+      values.where((v) => v.isNotEmpty).toSet().toList()..sort();
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final items = await ListingService.fetchCatalog();
+      if (!mounted) return;
+      setState(() => _items = items);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = 'Gagal memuat katalog.');
+    }
+    setState(() => _loading = false);
+  }
 
   String? _selectedCategory;
   String? _selectedBrand;
@@ -51,7 +66,7 @@ class _CatalogPageState extends State<CatalogPage> {
   String _selectedCondition = '';
   String _selectedCod = '';
   double _priceMin = 0;
-  double _priceMax = 500000;
+  double _priceMax = _priceLimit;
   String _sortOption = 'terbaru';
   Set<int> _wishlistIds = {};
 
@@ -63,6 +78,7 @@ class _CatalogPageState extends State<CatalogPage> {
     _wishlistIds = DiscoveryStore.instance.wishlistEntries
         .map((e) => e.item.id)
         .toSet();
+    _load();
   }
 
   // Top navigation row (Wishlist / Saved / History)
@@ -119,10 +135,15 @@ class _CatalogPageState extends State<CatalogPage> {
       if (_selectedCategory != null && item.categoryName?.toLowerCase() != _selectedCategory) {return false;}
       if (_selectedBrand != null && item.brandName?.toLowerCase() != _selectedBrand) {return false;}
       if (_searchQuery.isNotEmpty &&
-          !item.title.toLowerCase().contains(_searchQuery.toLowerCase())) {return false;}
+          !'${item.title} ${item.brandName}'
+              .toLowerCase()
+              .contains(_searchQuery.trim().toLowerCase())) {return false;}
       if (_selectedSize.isNotEmpty && item.size != _selectedSize) {return false;}
       if (_selectedCondition.isNotEmpty && item.conditionLabel != _selectedCondition) {return false;}
       if (_selectedCod.isNotEmpty && item.codPoint != _selectedCod) {return false;}
+      if (item.price < _priceMin) {return false;}
+      // The top of the slider means "no limit".
+      if (_priceMax < _priceLimit && item.price > _priceMax) {return false;}
       return true;
     }).toList();
 
@@ -222,7 +243,7 @@ class _CatalogPageState extends State<CatalogPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Katalog'),
+        title: const Text('Katalog', style: TextStyle(color: Color(0xFFEFEEEA))),
         backgroundColor: const Color(0xFF1F1F1F),
         foregroundColor: const Color(0xFFEFEEEA),
       ),
@@ -248,11 +269,24 @@ class _CatalogPageState extends State<CatalogPage> {
                         ),
                         if (_selectedCategory != null) ...[
                           const Text(' / '),
-                          Text(_categories.firstWhere((c) => c.slug == _selectedCategory).name),
+                          Text(_categories
+                                  .where((c) => c.slug == _selectedCategory)
+                                  .firstOrNull
+                                  ?.name ??
+                              _selectedCategory!),
                         ],
                         if (_selectedBrand != null) ...[
                           const Text(' / '),
-                          Text(_brands.firstWhere((b) => b.slug == _selectedBrand).name),
+                          Flexible(
+                            child: Text(
+                              _brands
+                                      .where((b) => b.slug == _selectedBrand)
+                                      .firstOrNull
+                                      ?.name ??
+                                  _selectedBrand!,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
                         ],
                       ],
                     ),
@@ -323,10 +357,11 @@ class _CatalogPageState extends State<CatalogPage> {
                           children: [
                             Expanded(
                               child: DropdownButtonFormField<String>(
+                                isExpanded: true,
                                 decoration: const InputDecoration(
                                   labelText: 'Ukuran', border: OutlineInputBorder()),
                                 value: _selectedSize.isEmpty ? null : _selectedSize,
-                                items: ['S', 'M', 'L', 'XL', '42', '32']
+                                items: _sorted(_items.map((i) => i.size))
                                     .map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
                                 onChanged: (v) => setState(() => _selectedSize = v ?? ''),
                               ),
@@ -334,10 +369,11 @@ class _CatalogPageState extends State<CatalogPage> {
                             const SizedBox(width: 12),
                             Expanded(
                               child: DropdownButtonFormField<String>(
+                                isExpanded: true,
                                 decoration: const InputDecoration(
                                   labelText: 'Kondisi', border: OutlineInputBorder()),
                                 value: _selectedCondition.isEmpty ? null : _selectedCondition, 
-                                items: ['baru', 'seperti_baru', 'baik', 'cukup']
+                                items: _sorted(_items.map((i) => i.conditionLabel))
                                     .map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
                                 onChanged: (v) => setState(() => _selectedCondition = v ?? ''),
                               ),
@@ -350,8 +386,9 @@ class _CatalogPageState extends State<CatalogPage> {
                             const Text('Titik COD: '),
                             Expanded(
                               child: DropdownButtonFormField<String>(
+                                isExpanded: true,
                                 value: _selectedCod.isEmpty ? null : _selectedCod,
-                                items: ['Balairung', 'Pusat Kegiatan Mahasiswa', 'Perpustakaan Pusat']
+                                items: _sorted(_items.map((i) => i.codPoint))
                                     .map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
                                 onChanged: (v) => setState(() => _selectedCod = v ?? ''),
                               ),
@@ -364,14 +401,14 @@ class _CatalogPageState extends State<CatalogPage> {
                             const Text('Harga: '),
                             Expanded(
                               child: Slider(
-                                value: _priceMin, min: 0, max: 500000, divisions: 100, 
+                                value: _priceMin, min: 0, max: _priceLimit, divisions: 100, 
                                 label: 'Rp${_priceMin.toInt()}',
                                 onChanged: (v) => setState(() => _priceMin = v),
                               ),
                             ),
                             Expanded(
                               child: Slider(
-                                value: _priceMax, min: 0, max: 500000, divisions: 100, 
+                                value: _priceMax, min: 0, max: _priceLimit, divisions: 100, 
                                 label: 'Rp${_priceMax.toInt()}',
                                 onChanged: (v) => setState(() => _priceMax = v),
                               ),
@@ -384,6 +421,7 @@ class _CatalogPageState extends State<CatalogPage> {
                             const Text('Urutkan: '),
                             Expanded(
                               child: DropdownButtonFormField<String>(
+                                isExpanded: true,
                                 value: _sortOption, 
                                 items: const [
                                   DropdownMenuItem(value: 'terbaru', child: Text('Terbaru')),
@@ -422,7 +460,16 @@ class _CatalogPageState extends State<CatalogPage> {
                   const SizedBox(height: 16),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Text('${_filteredItems.length} item ditemukan'),
+                    child: _loading
+                        ? const Center(child: CircularProgressIndicator())
+                        : _error != null
+                            ? Row(children: [
+                                Text(_error!),
+                                TextButton(
+                                    onPressed: _load,
+                                    child: const Text('Coba lagi')),
+                              ])
+                            : Text('${_filteredItems.length} item ditemukan'),
                   ),
                   const SizedBox(height: 16),
 
@@ -432,7 +479,7 @@ class _CatalogPageState extends State<CatalogPage> {
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2, childAspectRatio: 0.75,
+                        crossAxisCount: 2, mainAxisExtent: 290,
                         crossAxisSpacing: 16, mainAxisSpacing: 16,
                       ),
                       itemCount: _filteredItems.length,
@@ -464,12 +511,16 @@ class _CatalogPageState extends State<CatalogPage> {
             children: [
               Container(
                 height: 160,
+                width: double.infinity,
+                clipBehavior: Clip.antiAlias,
                 decoration: const BoxDecoration(
                   color: Color(0xFFEFEEEA),
                   borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
                 ),
                 child: item.photo != null
-                    ? Image.asset('assets/img/${item.photo}', fit: BoxFit.cover)
+                    ? Image.network(item.photo!, fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const Center(
+                            child: Icon(Icons.image, size: 48, color: Color(0xFFBBBBBB))))
                     : const Center(child: Icon(Icons.image, size: 48, color: Color(0xFFBBBBBB))),
               ),
               Padding(
@@ -487,19 +538,23 @@ class _CatalogPageState extends State<CatalogPage> {
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        Text('Rp${item.price}',
+                        Text(rupiah(item.price),
                             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                         if (item.retailPrice != null) ...[
                           const SizedBox(width: 6),
-                          Text('Rp${item.retailPrice}',
-                              style: const TextStyle(
-                                  color: Color(0xFFBBBBBB), fontSize: 12,
-                                  decoration: TextDecoration.lineThrough)),
+                          Flexible(
+                            child: Text(rupiah(item.retailPrice!),
+                                maxLines: 1, overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    color: Color(0xFFBBBBBB), fontSize: 12,
+                                    decoration: TextDecoration.lineThrough)),
+                          ),
                         ],
                       ],
                     ),
                     const SizedBox(height: 4),
                     Text('COD: ${item.codPoint}',
+                        maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Color(0xFF4A4A4A), fontSize: 12)),
                   ],
                 ),
